@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real time Clock</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        :root {
+            --color-background-primary: #ffffff;
+            --color-background-secondary: #f5f5f5;
+            --color-text-primary: #1a1a1a;
+            --color-text-secondary: #666666;
+            --color-text-tertiary: #999999;
+            --color-border-tertiary: rgba(0, 0, 0, 0.1);
+            --color-border-secondary: rgba(0, 0, 0, 0.2);
+            --border-radius-md: 8px;
+            --border-radius-lg: 12px;
+            --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+        }
+        
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --color-background-primary: #1a1a1a;
+                --color-background-secondary: #2a2a2a;
+                --color-text-primary: #ffffff;
+                --color-text-secondary: #cccccc;
+                --color-text-tertiary: #999999;
+                --color-border-tertiary: rgba(255, 255, 255, 0.1);
+                --color-border-secondary: rgba(255, 255, 255, 0.2);
+            }
+        }
+        
+        body { 
+            font-family: var(--font-sans); 
+            background: var(--color-background-secondary);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container { 
+            max-width: 900px; 
+            margin: 0 auto; 
+            padding: 1.5rem 1rem; 
+        }
+        
+        .header { 
+            text-align: center; 
+            margin-bottom: 2rem; 
+        }
+        
+        .current-time { 
+            font-size: 48px; 
+            font-weight: 500; 
+            color: var(--color-text-primary); 
+            margin-bottom: 0.5rem; 
+            font-variant-numeric: tabular-nums; 
+        }
+        
+        .location { 
+            font-size: 14px; 
+            color: var(--color-text-secondary); 
+            margin-bottom: 0.25rem; 
+        }
+        
+        .status { 
+            font-size: 12px; 
+            color: var(--color-text-tertiary); 
+        }
+        
+        .grid { 
+            display: grid; 
+            gap: 16px; 
+        }
+        
+        .card { 
+            background: var(--color-background-primary); 
+            border: 0.5px solid var(--color-border-tertiary); 
+            border-radius: var(--border-radius-lg); 
+            padding: 1.25rem; 
+            transition: border-color 0.2s; 
+        }
+        
+        .card:hover { 
+            border-color: var(--color-border-secondary); 
+        }
+        
+        .card-header { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            margin-bottom: 1rem; 
+        }
+        
+        .card-title { 
+            font-size: 16px; 
+            font-weight: 500; 
+            color: var(--color-text-primary); 
+        }
+        
+        .countdown { 
+            font-size: 24px; 
+            font-weight: 500; 
+            color: var(--color-text-primary); 
+            font-variant-numeric: tabular-nums; 
+        }
+        
+        .progress-container { 
+            height: 12px; 
+            background: var(--color-background-secondary); 
+            border-radius: 6px; 
+            overflow: hidden; 
+            margin-top: 1rem; 
+            position: relative; 
+        }
+        
+        .progress-bar { 
+            height: 100%; 
+            transition: width 0.3s ease, background 0.3s ease; 
+            border-radius: 6px; 
+        }
+        
+        .percentage { 
+            font-size: 13px; 
+            color: var(--color-text-secondary); 
+            margin-top: 0.5rem; 
+            font-variant-numeric: tabular-nums; 
+        }
+        
+        .tooltip { 
+            position: absolute; 
+            background: var(--color-background-primary); 
+            border: 0.5px solid var(--color-border-secondary); 
+            border-radius: var(--border-radius-md); 
+            padding: 8px 12px; 
+            font-size: 12px; 
+            color: var(--color-text-secondary); 
+            opacity: 0; 
+            pointer-events: none; 
+            transition: opacity 0.2s; 
+            white-space: nowrap; 
+            z-index: 10; 
+            top: -40px; 
+            left: 50%; 
+            transform: translateX(-50%); 
+        }
+        
+        .card:hover .tooltip { 
+            opacity: 1; 
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="current-time" id="currentTime">00:00:00</div>
+            <div class="location">Gujarat, India (UTC+5:30)</div>
+            <div class="status" id="status">Last updated: just now</div>
+        </div>
+
+        <div class="grid">
+            <div class="card">
+                <div class="tooltip">Time until next minute mark</div>
+                <div class="card-header">
+                    <div class="card-title">Next minute</div>
+                    <div class="countdown" id="countdown-minute">-- seconds</div>
+                </div>
+                <div class="progress-container">
+                    <div class="progress-bar" id="progress-minute"></div>
+                </div>
+                <div class="percentage" id="percent-minute">0.00% complete</div>
+            </div>
+
+            <div class="card">
+                <div class="tooltip">Time until next hour mark</div>
+                <div class="card-header">
+                    <div class="card-title">Next hour</div>
+                    <div class="countdown" id="countdown-hour">-- minutes -- seconds</div>
+                </div>
+                <div class="progress-container">
+                    <div class="progress-bar" id="progress-hour"></div>
+                </div>
+                <div class="percentage" id="percent-hour">0.00% complete</div>
+            </div>
+
+            <div class="card">
+                <div class="tooltip">Time until midnight tonight</div>
+                <div class="card-header">
+                    <div class="card-title">Next day</div>
+                    <div class="countdown" id="countdown-day">-- hours -- minutes</div>
+                </div>
+                <div class="progress-container">
+                    <div class="progress-bar" id="progress-day"></div>
+                </div>
+                <div class="percentage" id="percent-day">0.00% complete</div>
+            </div>
+
+            <div class="card">
+                <div class="tooltip">Time until 1st of next month</div>
+                <div class="card-header">
+                    <div class="card-title">Next month</div>
+                    <div class="countdown" id="countdown-month">-- days -- hours</div>
+                </div>
+                <div class="progress-container">
+                    <div class="progress-bar" id="progress-month"></div>
+                </div>
+                <div class="percentage" id="percent-month">0.00% complete</div>
+            </div>
+
+            <div class="card">
+                <div class="tooltip">Time until January 1st next year</div>
+                <div class="card-header">
+                    <div class="card-title">Next year</div>
+                    <div class="countdown" id="countdown-year">-- months -- days</div>
+                </div>
+                <div class="progress-container">
+                    <div class="progress-bar" id="progress-year"></div>
+                </div>
+                <div class="percentage" id="percent-year">0.00% complete</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const GUJARAT_OFFSET = 5.5 * 60 * 60 * 1000;
+
+        function getGujaratTime() {
+            const now = new Date();
+            const utc = now.getTime() + (now.getTimezoneOffset() * 60000);
+            return new Date(utc + GUJARAT_OFFSET);
+        }
+
+        function pad(num) {
+            return String(num).padStart(2, '0');
+        }
+
+        function getProgressColor(percent) {
+            if (percent < 25) return '#85B7EB';
+            if (percent < 50) return '#5DCAA5';
+            if (percent < 75) return '#FAC775';
+            return '#F09595';
+        }
+
+        function isLeapYear(year) {
+            return (year % 4 === 0 && year % 100 !== 0) || (year % 400 === 0);
+        }
+
+        function getDaysInMonth(year, month) {
+            return new Date(year, month + 1, 0).getDate();
+        }
+
+        function getDaysInYear(year) {
+            return isLeapYear(year) ? 366 : 365;
+        }
+
+        function updateCountdowns() {
+            const gujaratNow = getGujaratTime();
+            
+            document.getElementById('currentTime').textContent = 
+                `${pad(gujaratNow.getHours())}:${pad(gujaratNow.getMinutes())}:${pad(gujaratNow.getSeconds())}`;
+            
+            const year = gujaratNow.getFullYear();
+            const month = gujaratNow.getMonth();
+            const date = gujaratNow.getDate();
+            const hours = gujaratNow.getHours();
+            const minutes = gujaratNow.getMinutes();
+            const seconds = gujaratNow.getSeconds();
+            const ms = gujaratNow.getMilliseconds();
+
+            const nextYear = new Date(year + 1, 0, 1, 0, 0, 0, 0);
+            const yearStart = new Date(year, 0, 1, 0, 0, 0, 0);
+            const totalYearMs = nextYear - yearStart;
+            const elapsedYearMs = gujaratNow - yearStart;
+            const remainingYearMs = nextYear - gujaratNow;
+            const yearPercent = (elapsedYearMs / totalYearMs) * 100;
+            
+            const remainingYearDays = Math.floor(remainingYearMs / (1000 * 60 * 60 * 24));
+            const remainingYearMonths = Math.floor(remainingYearDays / 30);
+            const remainingYearDaysAfterMonths = remainingYearDays % 30;
+            
+            document.getElementById('countdown-year').textContent = 
+                `${remainingYearMonths} months ${remainingYearDaysAfterMonths} days`;
+            document.getElementById('progress-year').style.width = `${yearPercent.toFixed(2)}%`;
+            document.getElementById('progress-year').style.background = getProgressColor(yearPercent);
+            document.getElementById('percent-year').textContent = `${yearPercent.toFixed(2)}% complete`;
+
+            const nextMonth = new Date(year, month + 1, 1, 0, 0, 0, 0);
+            const monthStart = new Date(year, month, 1, 0, 0, 0, 0);
+            const totalMonthMs = nextMonth - monthStart;
+            const elapsedMonthMs = gujaratNow - monthStart;
+            const remainingMonthMs = nextMonth - gujaratNow;
+            const monthPercent = (elapsedMonthMs / totalMonthMs) * 100;
+            
+            const remainingMonthDays = Math.floor(remainingMonthMs / (1000 * 60 * 60 * 24));
+            const remainingMonthHours = Math.floor((remainingMonthMs % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            
+            document.getElementById('countdown-month').textContent = 
+                `${remainingMonthDays} days ${remainingMonthHours} hours`;
+            document.getElementById('progress-month').style.width = `${monthPercent.toFixed(2)}%`;
+            document.getElementById('progress-month').style.background = getProgressColor(monthPercent);
+            document.getElementById('percent-month').textContent = `${monthPercent.toFixed(2)}% complete`;
+
+            const nextDay = new Date(year, month, date + 1, 0, 0, 0, 0);
+            const dayStart = new Date(year, month, date, 0, 0, 0, 0);
+            const totalDayMs = 24 * 60 * 60 * 1000;
+            const elapsedDayMs = gujaratNow - dayStart;
+            const remainingDayMs = nextDay - gujaratNow;
+            const dayPercent = (elapsedDayMs / totalDayMs) * 100;
+            
+            const remainingDayHours = Math.floor(remainingDayMs / (1000 * 60 * 60));
+            const remainingDayMinutes = Math.floor((remainingDayMs % (1000 * 60 * 60)) / (1000 * 60));
+            
+            document.getElementById('countdown-day').textContent = 
+                `${remainingDayHours} hours ${remainingDayMinutes} minutes`;
+            document.getElementById('progress-day').style.width = `${dayPercent.toFixed(2)}%`;
+            document.getElementById('progress-day').style.background = getProgressColor(dayPercent);
+            document.getElementById('percent-day').textContent = `${dayPercent.toFixed(2)}% complete`;
+
+            const nextHour = new Date(year, month, date, hours + 1, 0, 0, 0);
+            const hourStart = new Date(year, month, date, hours, 0, 0, 0);
+            const totalHourMs = 60 * 60 * 1000;
+            const elapsedHourMs = gujaratNow - hourStart;
+            const remainingHourMs = nextHour - gujaratNow;
+            const hourPercent = (elapsedHourMs / totalHourMs) * 100;
+            
+            const remainingHourMinutes = Math.floor(remainingHourMs / (1000 * 60));
+            const remainingHourSeconds = Math.floor((remainingHourMs % (1000 * 60)) / 1000);
+            
+            document.getElementById('countdown-hour').textContent = 
+                `${remainingHourMinutes} minutes ${remainingHourSeconds} seconds`;
+            document.getElementById('progress-hour').style.width = `${hourPercent.toFixed(2)}%`;
+            document.getElementById('progress-hour').style.background = getProgressColor(hourPercent);
+            document.getElementById('percent-hour').textContent = `${hourPercent.toFixed(2)}% complete`;
+
+            const nextMinute = new Date(year, month, date, hours, minutes + 1, 0, 0);
+            const minuteStart = new Date(year, month, date, hours, minutes, 0, 0);
+            const totalMinuteMs = 60 * 1000;
+            const elapsedMinuteMs = gujaratNow - minuteStart;
+            const remainingMinuteMs = nextMinute - gujaratNow;
+            const minutePercent = (elapsedMinuteMs / totalMinuteMs) * 100;
+            
+            const remainingMinuteSeconds = Math.floor(remainingMinuteMs / 1000);
+            
+            document.getElementById('countdown-minute').textContent = 
+                `${remainingMinuteSeconds} seconds`;
+            document.getElementById('progress-minute').style.width = `${minutePercent.toFixed(2)}%`;
+            document.getElementById('progress-minute').style.background = getProgressColor(minutePercent);
+            document.getElementById('percent-minute').textContent = `${minutePercent.toFixed(2)}% complete`;
+
+            document.getElementById('status').textContent = 'Last updated: just now';
+        }
+
+        updateCountdowns();
+        setInterval(updateCountdowns, 1000);
+    </script>
+</body>
+</html>
